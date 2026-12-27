@@ -154,23 +154,23 @@ def GenerateDistGraphic() -> Path:
 
         # Only draw the bar and count of that score if the score isn't 0
         if count != 0:
-            # Calculate the length of the bar based on the ratio of count to maximum count
-            barLength = (Constants.BAR_SIZE[0] * count / maximumCount) - 5
+            countText = str(count)
+            countLength = scoreFont.getlength(countText)
+            countPadding = 10
+
+            # Keep the proportional width unless the count needs more room.
+            barLength = max(
+                (Constants.BAR_SIZE[0] * count / maximumCount) - 5,
+                countLength + 2 * countPadding,
+            )
 
             # Draw the rectangle in grey or green if it matches today's score
             fillColour = 'mediumseagreen' if score == guessNumberToday else 'grey'
-            barDraw.rectangle((50, 5, barLength + Constants.SCORE_SIZE_X, Constants.BAR_SIZE[1] - 5), fill=fillColour)
+            barRight = Constants.SCORE_SIZE_X + barLength
+            barDraw.rectangle((Constants.SCORE_SIZE_X, 5, barRight, Constants.BAR_SIZE[1] - 5), fill=fillColour)
 
-            # Get the count for this score as a string
-            countText = str(count)
-
-            # Work out the length of the resultant string
-            countLength = scoreFont.getlength(countText)
-
-            # Using this length value, work out where it should be placed
-            countAnchorPos = (barLength + Constants.SCORE_SIZE_X - countLength // 2 - 10, Constants.BAR_SIZE[1] // 2)
-
-            # Draw the count onto the right side of the  bar
+            # Draw the count onto the right side of the bar
+            countAnchorPos = (barRight - countLength // 2 - countPadding, Constants.BAR_SIZE[1] // 2)
             barDraw.text(countAnchorPos, countText, fill='white', anchor='mm', font=scoreFont)
 
         # Add this image to the list
