@@ -1,10 +1,9 @@
-import os
-import smtplib
-from email.message import EmailMessage
 from pathlib import Path
-import requests
 import json
 import re
+from typing import cast
+
+import requests
 
 from WordList.SolutionWords import SOLUTION_WORDS
 from WordList.ValidWords import VALID_WORDS
@@ -17,8 +16,8 @@ class WordDownloader():
         self._url = url
 
         # Use the defaults to start with
-        self.solutionWords = SOLUTION_WORDS
-        self.validWords = VALID_WORDS
+        self.solutionWords: list[str] = SOLUTION_WORDS
+        self.validWords: list[str] = VALID_WORDS
 
         # Get and parse the JavaScript if requested to update the words
         if downloadWords:
@@ -57,7 +56,7 @@ class WordDownloader():
                         wordLists = wordRegex.findall(fullText)
 
                         # The first match is the list of words
-                        allWords = json.loads(wordLists[0][0])
+                        allWords: list[str] = cast(list[str], json.loads(wordLists[0][0]))
 
                         # The valid words are in the first part of the list
                         self.validWords = allWords[:SOLUTION_WORD_OFFSET]
@@ -89,7 +88,7 @@ class WordDownloader():
 
                 # Indicate that we are using defaults
                 print('Download or parsing failed, using default word lists')
-        except:
+        except Exception:
             # If there is any kind of download or parsing error, reset the words back to the original ones
             self.solutionWords = SOLUTION_WORDS
             self.validWords = VALID_WORDS

@@ -118,7 +118,7 @@ def GenerateDistGraphic() -> Path:
     scores = {count+1: guessNumberCounter.get(count+1, 0) for count in range(Constants.MAX_GUESSES)}
 
     # Create a list to store the individual images which will make up the full image
-    imageList = []
+    imageList: list[Image.Image] = []
 
     # Create fonts for the text on the image
     textFont = ImageFont.truetype('Roboto/Roboto-Black.ttf', 45)

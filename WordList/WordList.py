@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 from collections import Counter
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from WordList.DownloadWords import WordDownloader
 from WordList.TypeDefs import Word, Letter, WordScores, LetterScores
@@ -15,7 +15,7 @@ class Words:
         self.dayNumber = 0
 
         # Set today's word to None
-        self.todaysWord: Optional[str] = None
+        self.todaysWord: str | None = None
 
         # Set up a string for the guess number
         self.guessNumberString: str = '0'
@@ -119,7 +119,7 @@ class Words:
         # Sort the word scores by score, highest to lowest
         self._wordScores = dict(sorted(self._wordScores.items(), key=lambda x: x[1], reverse=True))
 
-    def _GuessWordByMethod(self, scoringMethod: Callable, wordDate: date = date.today() + timedelta(days=Constants.DAY_OFFSET), verbose: bool = False):
+    def _GuessWordByMethod(self, scoringMethod: Callable[[], None], wordDate: date = date.today() + timedelta(days=Constants.DAY_OFFSET), verbose: bool = False) -> None:
         # Reset the guess number and history
         self._guessNumber = 0
         self.guessNumberString = '0'
@@ -284,7 +284,7 @@ class Words:
         for guessGraphic in self.guessHistory:
             print(''.join(guessGraphic))
 
-    def GuessWord(self, wordDate: date = date.today(), verbose: bool = False):
+    def GuessWord(self, wordDate: date = date.today(), verbose: bool = False) -> None:
         # First guess the word using score regardless of letter position
         self._GuessWordByMethod(self._CreateWordScores, wordDate=wordDate, verbose=verbose)
 

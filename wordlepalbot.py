@@ -1,7 +1,7 @@
 import json
 import re
 import sys
-from typing import Any
+from typing import Any, cast
 from datetime import date
 import logging
 from pathlib import Path
@@ -15,9 +15,10 @@ from dateparser import parse
 from telegram import Update
 from telegram.constants import ParseMode
 from telegram.error import BadRequest
-from telegram.ext import ApplicationBuilder, CommandHandler, CallbackContext
+from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 
 from bs4 import BeautifulSoup
+from bs4.element import Tag
 
 from simple_openai import AsyncSimpleOpenai
 from simple_openai.models import open_ai_models
@@ -34,6 +35,14 @@ VALID_CHAT_IDS = [
     -417681459, # Tim and Dean
 ]
 
+logger = logging.getLogger(__name__)
+
+# Set by the __main__ block before main() is called; declared here so the
+# handlers below have known types.
+simple_openai_client: AsyncSimpleOpenai
+serpapi_api_key: str = ""
+football_api_key: str = ""
+
 # Define the storage path
 storage_path = Path("/storage")
 
@@ -41,12 +50,19 @@ storage_path = Path("/storage")
 last_dalle_request_file = storage_path / "last_dalle_request.json"
 
 # Load the last dalle request per user
+last_dalle_requests: dict[str, str] = {}
 if last_dalle_request_file.exists():
-    with open(last_dalle_request_file, "r") as file:
-        last_dalle_requests = json.load(file)
-        print(f"Loaded last dalle requests: {last_dalle_requests}")
+    with open(last_dalle_request_file, "r", encoding="utf-8") as file:
+        loaded: Any = json.load(file)
+    if isinstance(loaded, dict):
+        loaded_dict: dict[str, Any] = cast(dict[str, Any], loaded)
+        last_dalle_requests = {
+            str(key): str(value)
+            for key, value in loaded_dict.items()
+            if isinstance(value, str)
+        }
+    print(f"Loaded last dalle requests: {last_dalle_requests}")
 else:
-    last_dalle_requests: dict[str, str] = {}
     print("No last dalle requests found")
 
 
@@ -61,7 +77,7 @@ def is_valid_chat(update: Update) -> bool:
         return False
 
 # Define a handler for /guess
-async def guess(update: Update, context):
+async def guess(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if (
         update.message is not None
         and update.message.from_user is not None
@@ -84,15 +100,15 @@ async def guess(update: Update, context):
 
         # Get the requested date if it exists in the command (only accessible by me)
         if len(commands) > 1:
-            wordDate = parse(" ".join(commands[1:]), settings={"DATE_ORDER": "DMY"})
+            parsed = parse(" ".join(commands[1:]), settings={"DATE_ORDER": "DMY"})
 
-            if wordDate is None:
+            if parsed is None:
                 # If the date couldn't be parsed, let the user know and return
                 await update.message.reply_text(" ".join(commands[1:]))
                 return
-            else:
-                # If the date was parsed, set it as the word date
-                wordDate = wordDate.date()
+
+            # If the date was parsed, set it as the word date
+            wordDate: date = parsed.date()
 
             if (
                 update.message.from_user.first_name != "Stephen"
@@ -138,12 +154,12 @@ async def guess(update: Update, context):
             await update.message.reply_text("It's all over, all the words have gone...")
 
 
-async def RunGameHandler(context: CallbackContext) -> None:
+async def RunGameHandler(context: ContextTypes.DEFAULT_TYPE) -> None:
     # Run the game once a day to update the stats
     RunGame(wordDate=date.today(), downloadWords=True, writeFiles=True, verbose=True)
 
 
-async def dist(update: Update, context):
+async def dist(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     # Generate the image and return it without a quote
     with open(GenerateDistGraphic(), "rb") as imageFile:
         if update.message is not None:
@@ -157,7 +173,7 @@ async def dist(update: Update, context):
             await update.message.reply_photo(imageFile, do_quote=False)
 
 
-async def image(update: Update, context):
+async def image(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     # Check all the required data is available
     if (
         update.message is not None
@@ -177,7 +193,7 @@ async def image(update: Update, context):
         )
 
 
-async def gpt(update: Update, context):
+async def gpt(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     # Check all the required data is available
     if (
         update.message is not None
@@ -221,7 +237,7 @@ async def gpt(update: Update, context):
             print(f"Response: {response.message}")
 
             # Split into chunks of 3072 characters or less, breaking at newlines to avoid cutting sentences in half
-            chunks = []
+            chunks: list[str] = []
             message = response.message
             while len(message) > 0:
                 if len(message) <= 3072:
@@ -284,7 +300,7 @@ async def gpt(update: Update, context):
             )
 
 
-async def dalle(update: Update, context):
+async def dalle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     # Check all the required data is available
     if (
         update.message is not None
@@ -304,7 +320,7 @@ async def dalle(update: Update, context):
         )
 
 
-async def remix(update: Update, context):
+async def remix(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     # Check all the required data is available
     if (
         update.message is not None
@@ -360,7 +376,7 @@ async def remix(update: Update, context):
             )
 
 
-async def visualise(update: Update, context):
+async def visualise(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if (
         update.message is not None
         and update.message.from_user is not None
@@ -419,7 +435,7 @@ async def visualise(update: Update, context):
             )
 
 
-async def clear_chat(update: Update, context):
+async def clear_chat(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if (
         update.message is not None
         and update.message.from_user is not None
@@ -449,17 +465,6 @@ async def query_football(request: dict[str, Any]) -> str:
             print(f"{prefix}\n{formatted}\n")
         except json.JSONDecodeError:
             print(f"{prefix}\n{content}\n")
-
-    if not isinstance(request, dict):
-        content = json.dumps(
-            {
-                "ok": False,
-                "error": "request must be an object",
-            },
-            ensure_ascii=True,
-        )
-        pretty_log_json(content, "Football query validation failed")
-        return content
 
     print(f"URL: {FOOTBALL_API_BASE_URL}{FOOTBALL_API_HISTORY_QUERY_URL}")
     pretty_log_json(
@@ -505,7 +510,9 @@ async def query_football(request: dict[str, Any]) -> str:
                     try:
                         error_payload = await response.json(content_type=None)
                         if isinstance(error_payload, dict):
-                            api_message = str(error_payload.get("error", "")).strip()
+                            api_message = str(
+                                cast(dict[str, Any], error_payload).get("error", "")
+                            ).strip()
                             if api_message:
                                 error_message = f"HTTP {response.status}: {api_message}"
                     except (ValueError, json.JSONDecodeError):
@@ -625,13 +632,18 @@ async def search(query: str) -> str:
                     # Get the response content
                     response_json = await response.json(content_type=None)
 
+                    response_dict: dict[str, Any] | None = (
+                        cast(dict[str, Any], response_json)
+                        if isinstance(response_json, dict)
+                        else None
+                    )
                     # SerpApi can return error payloads with HTTP 200.
-                    if isinstance(response_json, dict) and response_json.get("error"):
+                    if response_dict is not None and response_dict.get("error"):
                         content = json.dumps(
                             {
                                 "ok": False,
                                 "query": clean_query,
-                                "error": str(response_json.get("error", "unknown SerpApi error")),
+                                "error": str(response_dict.get("error", "unknown SerpApi error")),
                                 "results": [],
                             },
                             ensure_ascii=True,
@@ -639,28 +651,38 @@ async def search(query: str) -> str:
                         pretty_log_json(content, "SerpApi returned an error")
                         return content
 
+                    def as_list(value: object) -> list[Any]:
+                        return cast(list[Any], value) if isinstance(value, list) else []
+
+                    def as_str(value: object) -> str:
+                        return value if isinstance(value, str) else ""
+
+                    payload: dict[str, Any] = response_dict or {}
+
                     # Collect result candidates from multiple SerpApi sections.
-                    organic_results = response_json.get("organic_results", [])
-                    news_results = response_json.get("news_results", [])
-                    items = organic_results + news_results
+                    organic_results: list[Any] = as_list(payload.get("organic_results", []))
+                    news_results: list[Any] = as_list(payload.get("news_results", []))
+                    items: list[Any] = organic_results + news_results
 
                     # Filter and score results.
-                    filtered_items = []
+                    filtered_items: list[dict[str, Any]] = []
                     seen_links: set[str] = set()
-                    for item in items:
-                        link = item.get("link", "").strip()
-                        title = compact_text(item.get("title", ""), limit=180)
-                        snippet_source = item.get("snippet", "")
+                    for raw_item in items:
+                        if not isinstance(raw_item, dict):
+                            continue
+                        item: dict[str, Any] = cast(dict[str, Any], raw_item)
+                        link = as_str(item.get("link", "")).strip()
+                        title = compact_text(as_str(item.get("title", "")), limit=180)
+                        snippet_source = as_str(item.get("snippet", ""))
                         if not snippet_source:
                             highlights = item.get("snippet_highlighted_words", [])
                             if isinstance(highlights, list):
-                                snippet_source = " ".join(str(word) for word in highlights)
+                                snippet_source = " ".join(
+                                    str(word) for word in cast(list[Any], highlights)
+                                )
                             else:
                                 snippet_source = str(highlights)
-                        snippet = compact_text(
-                            str(snippet_source),
-                            limit=320,
-                        )
+                        snippet = compact_text(snippet_source, limit=320)
 
                         if not link.startswith("http"):
                             continue
@@ -688,7 +710,7 @@ async def search(query: str) -> str:
                     )
 
                     # Build deterministic JSON output for tool-call consumption.
-                    results = []
+                    results: list[dict[str, Any]] = []
                     max_results = 6
                     for idx, (_, item) in enumerate(ranked_items[:max_results], start=1):
                         link_value = str(item["link"])
@@ -738,7 +760,9 @@ async def search(query: str) -> str:
                     try:
                         error_payload = await response.json(content_type=None)
                         if isinstance(error_payload, dict):
-                            api_message = str(error_payload.get("error", "")).strip()
+                            api_message = str(
+                                cast(dict[str, Any], error_payload).get("error", "")
+                            ).strip()
                             if api_message:
                                 error_message = f"HTTP {response.status}: {api_message}"
                     except (ValueError, json.JSONDecodeError):
@@ -807,7 +831,7 @@ async def get_link(link: str) -> str:
         ]
         return any(phrase in lowered for phrase in blocked_phrases)
 
-    def extract_text_from_container(container) -> list[str]:
+    def extract_text_from_container(container: Tag) -> list[str]:
         lines: list[str] = []
         for node in container.select("h1, h2, h3, p, li, blockquote"):
             text = normalise_whitespace(node.get_text(" ", strip=True))
@@ -908,12 +932,12 @@ async def get_link(link: str) -> str:
 
 
 # Log errors
-async def error(update, context):
+async def error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     logger.warning('Update "%s" caused error "%s"', update, context.error)
 
 
 # Main function
-def main():
+def main() -> None:
     # Create the Updater and pass it your bot's token.
     # Make sure to set use_context=True to use the new context based callbacks
     # Post version 12 this will no longer be necessary
@@ -921,7 +945,7 @@ def main():
         # Get the token from the secret.txt file, this is exclued from git, so may not exist
         with open(Path("secret.txt"), "r", encoding="utf8") as secretFile:
             token = secretFile.read()
-    except:
+    except OSError:
         # If secret.txt is not available, print some help and exit
         print(
             "No secret.txt file found, you need to put your token from BotFather in here"
@@ -980,8 +1004,6 @@ if __name__ == "__main__":
         level=logging.INFO,
     )
 
-    logger = logging.getLogger(__name__)
-
     # Set the logging level for httpx to warning to stop it logging every request
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
@@ -989,7 +1011,7 @@ if __name__ == "__main__":
         # Get the Deep AI API key from the deep_ai_token.txt file, this is exclued from git, so may not exist
         with open(Path("deep_ai_token.txt"), "r", encoding="utf8") as secretFile:
             deepai_token = secretFile.read()
-    except:
+    except OSError:
         # If deep_ai_token.txt is not available, print some help and exit
         print(
             "No deep_ai_token.txt file found, you need to put your token from Deep AI in here"
@@ -1000,7 +1022,7 @@ if __name__ == "__main__":
         # Get the Open AI API key from the open_ai_token.txt file, this is exclued from git, so may not exist
         with open(Path("open_ai_key.txt"), "r", encoding="utf8") as secretFile:
             open_ai_token = secretFile.read()
-    except:
+    except OSError:
         # If open_ai_token.txt is not available, print some help and exit
         print(
             "No open_ai_token.txt file found, you need to put your token from Open AI in here"
@@ -1011,7 +1033,7 @@ if __name__ == "__main__":
         with open(Path("google-search-key.json"), "r", encoding="utf8") as secretFile:
             data = json.load(secretFile)
             serpapi_api_key = data["key"]
-    except:
+    except (OSError, json.JSONDecodeError, KeyError, TypeError):
         print(
             "No google-search-key.json file found, you need to put your SerpApi key in the 'key' field"
         )
@@ -1023,7 +1045,7 @@ if __name__ == "__main__":
 
         if football_api_key == "":
             raise ValueError("Football API key is empty")
-    except:
+    except (OSError, ValueError):
         print(
             "No football-api-key.txt file found, you need to put your Football History API key in here"
         )
