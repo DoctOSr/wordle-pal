@@ -23,7 +23,7 @@ python-telegram-bot==22.8
 pytz==2026.6
 regex==2026.12.28
 requests==2.34.2
-simple-openai @ git+https://github.com/schleising/simple-openai.git@f061ffb85af3ae59e53bba1ecad0b9c9d02bbc6f
+simple-openai @ git+https://github.com/schleising/simple-openai.git@9513cb8c7376241d3df0f050850eb6fafcc55993
 soupsieve==4.1.6
 typing-extensions==4.16.0
 typing-inspection==0.4.5

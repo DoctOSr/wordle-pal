@@ -532,8 +532,8 @@ wheels = [
 
 [[package]]
 name = "simple-openai"
-version = "6.7.0"
-source = { git = "https://github.com/schleising/simple-openai.git?tag=v6.7.0#f061ffb85af3ae59e53bba1ecad0b9c9d02bbc6f" }
+version = "6.8.0"
+source = { git = "https://github.com/schleising/simple-openai.git?tag=v6.8.0#9513cb8c7376241d3df0f050850eb6fafcc55993" }
 dependencies = [
     { name = "aiohttp" },
     { name = "pydantic" },
@@ -622,7 +622,7 @@ requires-dist = [
     { name = "pillow" },
     { name = "python-telegram-bot" },
     { name = "requests" },
-    { name = "simple-openai", git = "https://github.com/schleising/simple-openai.git?tag=v6.7.0" },
+    { name = "simple-openai", git = "https://github.com/schleising/simple-openai.git?tag=v6.8.0" },
 ]
 
 [[package]]
