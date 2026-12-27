@@ -21,10 +21,10 @@ pydantic-core==2.50.5
 python-dateutil==4.0.0
 python-telegram-bot==22.8
 pytz==2026.6
-regex==2026.12.19
+regex==2026.12.28
 requests==2.34.2
-simple-openai @ git+https://github.com/schleising/simple-openai.git@f163c9158c2596346638be74bd89d63561dea779
-soupsieve==4.1.5
+simple-openai @ git+https://github.com/schleising/simple-openai.git@f061ffb85af3ae59e53bba1ecad0b9c9d02bbc6f
+soupsieve==4.1.6
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
